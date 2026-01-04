@@ -22,6 +22,13 @@ go tool golangci-lint fmt
 
 # Generate mocks (uses mockery as a go tool dependency)
 go tool mockery
+
+# Tidy dependencies
+go mod tidy
+
+# Debug commands (useful for testing without modifying routers)
+./amp-port-sync debug amp --url <url> --username <user> --password-file <file>
+./amp-port-sync debug amp-network --url <url> --username <user> --password-file <file>
 ```
 
 ## Architecture
@@ -31,8 +38,9 @@ This tool synchronizes port forwarding rules from CubeCoders AMP game server man
 ### Core Flow
 
 1. **AMP Client** (`internal/amp/`) polls the AMP API for running game server instances and extracts their ports
-2. **Reconciler** (`internal/sync/reconciler.go`) compares desired ports against current router rules
-3. **Mikrotik Client** (`internal/mikrotik/`) creates/updates firewall rules via the RouterOS API
+2. **Filter** (`internal/filter/`) applies exclusion rules for instances and ports based on glob/regex patterns
+3. **Reconciler** (`internal/sync/reconciler.go`) compares desired ports against current router rules
+4. **Mikrotik Client** (`internal/mikrotik/`) creates/updates firewall rules via the RouterOS API
 
 ### Router Chain Model
 

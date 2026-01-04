@@ -3,6 +3,7 @@ package sync
 import (
 	"fmt"
 	"io"
+	"log/slog"
 	"net"
 	"net/http"
 	"slices"
@@ -11,6 +12,7 @@ import (
 	"time"
 
 	"github.com/jtdoepke/amp-mikrotik-port-forwarder/internal/amp"
+	"github.com/jtdoepke/amp-mikrotik-port-forwarder/internal/filter"
 )
 
 // Instance states for filtering.
@@ -24,13 +26,25 @@ const (
 // Ports are collected from instances in ADS (-1), Idle (0), or Running (20) state.
 // Only ports where IsFirewallTarget and Verified are true are included.
 // Protocol=2 (Both) results in the port being added to both TCP and UDP lists.
-func CollectPorts(client amp.Client, instances []amp.Instance) (map[string][]int, error) {
+// If filterCfg is non-nil, excluded instances and ports are skipped.
+// If logger is non-nil, excluded instances and ports are logged at debug level.
+func CollectPorts(client amp.Client, instances []amp.Instance, filterCfg *filter.Config, logger *slog.Logger) (map[string][]int, error) {
 	ports := make(map[string][]int)
 	seen := make(map[string]bool)
 
 	for _, inst := range instances {
 		// Only fetch network info for ADS, Idle, or Running instances
 		if inst.State != StateADS && inst.State != StateIdle && inst.State != StateRunning {
+			continue
+		}
+
+		// Check instance exclusion filter
+		if filterCfg.ShouldExcludeInstance(inst.InstanceName, inst.FriendlyName) {
+			if logger != nil {
+				logger.Debug("instance excluded by filter",
+					"instanceName", inst.InstanceName,
+					"friendlyName", inst.FriendlyName)
+			}
 			continue
 		}
 
@@ -43,6 +57,16 @@ func CollectPorts(client amp.Client, instances []amp.Instance) (map[string][]int
 		for _, port := range networkInfo {
 			// Only forward ports marked as firewall targets and verified
 			if !port.IsFirewallTarget || !port.Verified {
+				continue
+			}
+
+			// Check port exclusion filter
+			if filterCfg.ShouldExcludePort(inst.InstanceName, inst.FriendlyName, port.PortNumber) {
+				if logger != nil {
+					logger.Debug("port excluded by filter",
+						"instanceName", inst.InstanceName,
+						"port", port.PortNumber)
+				}
 				continue
 			}
 

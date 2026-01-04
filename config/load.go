@@ -83,10 +83,15 @@ func Load(routers []RouterConfig) (*Config, error) {
 
 	// Load protocols
 	if v := getEnv("PROTOCOLS"); v != "" {
-		cfg.Protocols = strings.Split(v, ",")
-		for i := range cfg.Protocols {
-			cfg.Protocols[i] = strings.TrimSpace(cfg.Protocols[i])
-		}
+		cfg.Protocols = splitAndTrim(v)
+	}
+
+	// Load filter configuration
+	if v := getEnv("EXCLUDE_INSTANCES"); v != "" {
+		cfg.ExcludeInstances = splitAndTrim(v)
+	}
+	if v := getEnv("EXCLUDE_PORTS"); v != "" {
+		cfg.ExcludePorts = splitAndTrim(v)
 	}
 
 	// Use provided routers or load from env vars
@@ -122,13 +127,13 @@ func loadRoutersFromEnv() []RouterConfig {
 		}
 
 		router := RouterConfig{
-			Name:         name,
-			Address:      address,
-			Username:     getEnv(prefix + "_USERNAME"),
-			Password:     getEnv(prefix + "_PASSWORD"),
-			PasswordFile: getEnv(prefix + "_PASSWORD_FILE"),
-			UseTLS:       getEnv(prefix+"_USE_TLS") == "true",
-			TLSInsecure:  getEnv(prefix+"_TLS_INSECURE") != "false", // Defaults to true
+			Name:             name,
+			Address:          address,
+			Username:         getEnv(prefix + "_USERNAME"),
+			Password:         getEnv(prefix + "_PASSWORD"),
+			PasswordFile:     getEnv(prefix + "_PASSWORD_FILE"),
+			UseTLS:           getEnv(prefix+"_USE_TLS") == "true",
+			TLSInsecure:      getEnv(prefix+"_TLS_INSECURE") != "false", // Defaults to true
 			TLSCAFile:        getEnv(prefix + "_TLS_CA_FILE"),
 			WANInterface:     getEnv(prefix + "_WAN_INTERFACE"),
 			WANInterfaceList: getEnv(prefix + "_WAN_INTERFACE_LIST"),
@@ -277,6 +282,18 @@ func (c *Config) GetForwardTo(routerIndex int) string {
 // getEnv gets an environment variable with the AMP_SYNC_ prefix.
 func getEnv(key string) string {
 	return os.Getenv(envPrefix + "_" + key)
+}
+
+// splitAndTrim splits a comma-separated string and trims whitespace from each part.
+func splitAndTrim(s string) []string {
+	parts := strings.Split(s, ",")
+	result := make([]string, 0, len(parts))
+	for _, p := range parts {
+		if trimmed := strings.TrimSpace(p); trimmed != "" {
+			result = append(result, trimmed)
+		}
+	}
+	return result
 }
 
 // BuildTLSConfig creates a TLS configuration from router settings.

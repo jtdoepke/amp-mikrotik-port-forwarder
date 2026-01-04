@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Instance and port filtering with `--exclude-instance` and `--exclude-port` flags
+  - Exclude instances by InstanceName or FriendlyName patterns
+  - Exclude specific ports from specific instances (e.g., `GameServer1:22`)
+  - Pattern types: glob patterns (default) or regex (wrapped in `/pattern/`)
+  - Environment variables: `AMP_SYNC_EXCLUDE_INSTANCES`, `AMP_SYNC_EXCLUDE_PORTS`
+
 ## [v0.1.4] - 2025-12-30
 
 ### Added

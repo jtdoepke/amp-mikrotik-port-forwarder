@@ -104,13 +104,13 @@ func runDebugAmp(cmd *cobra.Command, args []string) error {
 
 // instanceNetworkResult holds an instance's info and its network port details.
 type instanceNetworkResult struct {
-	InstanceID   string              `json:"InstanceID"`
-	InstanceName string              `json:"InstanceName"`
-	FriendlyName string              `json:"FriendlyName"`
-	Module       string              `json:"Module"`
-	State        amp.State           `json:"State"`
+	InstanceID   string                `json:"InstanceID"`
+	InstanceName string                `json:"InstanceName"`
+	FriendlyName string                `json:"FriendlyName"`
+	Module       string                `json:"Module"`
+	State        amp.State             `json:"State"`
 	NetworkPorts []amp.NetworkPortInfo `json:"NetworkPorts"`
-	Error        string              `json:"Error,omitempty"`
+	Error        string                `json:"Error,omitempty"`
 }
 
 func runDebugAmpNetwork(cmd *cobra.Command, args []string) error {

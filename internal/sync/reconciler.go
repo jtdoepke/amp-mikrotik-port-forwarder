@@ -7,6 +7,7 @@ import (
 
 	"github.com/jtdoepke/amp-mikrotik-port-forwarder/config"
 	"github.com/jtdoepke/amp-mikrotik-port-forwarder/internal/amp"
+	"github.com/jtdoepke/amp-mikrotik-port-forwarder/internal/filter"
 	"github.com/jtdoepke/amp-mikrotik-port-forwarder/internal/mikrotik"
 )
 
@@ -27,12 +28,13 @@ type Reconciler struct {
 	cfg           *config.Config
 	ampClient     amp.Client
 	clientFactory RouterClientFactory
+	filterCfg     *filter.Config
 	dryRun        bool
 	logger        *slog.Logger
 }
 
 // NewReconciler creates a new reconciler.
-// Returns an error if required parameters are nil.
+// Returns an error if required parameters are nil or filter patterns are invalid.
 func NewReconciler(
 	cfg *config.Config,
 	ampClient amp.Client,
@@ -53,10 +55,17 @@ func NewReconciler(
 		return nil, errors.New("logger is required")
 	}
 
+	// Compile filter patterns
+	filterCfg, err := filter.New(cfg.ExcludeInstances, cfg.ExcludePorts)
+	if err != nil {
+		return nil, fmt.Errorf("invalid filter configuration: %w", err)
+	}
+
 	return &Reconciler{
 		cfg:           cfg,
 		ampClient:     ampClient,
 		clientFactory: clientFactory,
+		filterCfg:     filterCfg,
 		dryRun:        dryRun,
 		logger:        logger,
 	}, nil
@@ -70,8 +79,8 @@ func (r *Reconciler) Reconcile() error {
 		return fmt.Errorf("failed to get AMP instances: %w", err)
 	}
 
-	// Collect ports from active instances (Idle or Running)
-	ports, err := CollectPorts(r.ampClient, instances)
+	// Collect ports from active instances (Idle or Running), applying filters
+	ports, err := CollectPorts(r.ampClient, instances, r.filterCfg, r.logger)
 	if err != nil {
 		return fmt.Errorf("failed to collect ports: %w", err)
 	}

@@ -9,6 +9,7 @@ A Go tool that polls [CubeCoders AMP](https://cubecoders.com/AMP) for running ga
 - Supports a chain of N routers (WAN -> internal -> ... -> AMP VM)
 - Handles both TCP and UDP ports
 - Includes hairpin NAT for LAN clients accessing via external hostname
+- Filter instances and ports using glob or regex patterns
 - Dry-run mode for testing
 - TLS support for secure router API connections
 - Systemd service for automatic startup
@@ -70,6 +71,8 @@ amp-port-sync sync \
 | `--amp-password-file` | Path to file containing AMP password |
 | `--target-ip` | Final destination IP (the AMP VM) |
 | `--protocols` | Protocols to forward (default: `tcp,udp`) |
+| `--exclude-instance` | Instance patterns to exclude (can be repeated) |
+| `--exclude-port` | Instance:port pairs to exclude (can be repeated) |
 | `--router` | Router config (can be repeated, see below) |
 | `--once` | Run once and exit |
 | `--dry-run` | Show what would change without making changes |
@@ -88,6 +91,8 @@ All settings can be configured via environment variables with the `AMP_SYNC_` pr
 | `AMP_SYNC_AMP_PASSWORD_FILE` | Path to AMP password file |
 | `AMP_SYNC_TARGET_IP` | Target IP for port forwarding |
 | `AMP_SYNC_PROTOCOLS` | Comma-separated protocols |
+| `AMP_SYNC_EXCLUDE_INSTANCES` | Comma-separated instance patterns to exclude |
+| `AMP_SYNC_EXCLUDE_PORTS` | Comma-separated instance:port pairs to exclude |
 
 #### Router Configuration (indexed)
 
@@ -192,6 +197,72 @@ Passwords can be provided via:
 2. **Direct value**: `--amp-password` or `AMP_SYNC_AMP_PASSWORD`
 
 Password files take precedence over direct values when both are specified.
+
+### Filtering Instances and Ports
+
+You can exclude specific instances or ports from being forwarded using patterns.
+
+#### Excluding Instances
+
+Use `--exclude-instance` to exclude instances by their InstanceName or FriendlyName:
+
+```bash
+# Exclude instances starting with "Test"
+--exclude-instance "Test*"
+
+# Exclude multiple patterns
+--exclude-instance "Test*" --exclude-instance "Dev*"
+
+# Using regex (wrap in slashes)
+--exclude-instance "/^ADS[0-9]+$/"
+
+# Case-insensitive regex
+--exclude-instance "/(?i)staging/"
+```
+
+#### Excluding Ports
+
+Use `--exclude-port` to exclude specific ports from specific instances:
+
+```bash
+# Exclude port 22 from GameServer1
+--exclude-port "GameServer1:22"
+
+# Exclude port 8080 from all instances
+--exclude-port "*:8080"
+
+# Exclude SFTP port from all servers matching a pattern
+--exclude-port "*Server*:22"
+
+# Using regex for instance matching
+--exclude-port "/^Game/:22"
+```
+
+#### Pattern Syntax
+
+| Type | Syntax | Example | Matches |
+|------|--------|---------|---------|
+| Glob (default) | `*`, `?` wildcards | `Game*` | `GameServer1`, `GameDev` |
+| Regex | `/pattern/` | `/^ADS[0-9]+$/` | `ADS01`, `ADS123` |
+
+Glob patterns:
+- `*` matches any sequence of characters
+- `?` matches any single character
+- All other characters match literally
+
+Regex patterns:
+- Wrapped in forward slashes: `/pattern/`
+- Full Go regex syntax supported
+- Use `(?i)` for case-insensitive matching
+
+#### Environment Variables
+
+For environment variable configuration, use comma-separated values:
+
+```bash
+export AMP_SYNC_EXCLUDE_INSTANCES="Test*,Dev*,/(?i)staging/"
+export AMP_SYNC_EXCLUDE_PORTS="*:22,*:8080,GameServer1:3389"
+```
 
 ## Setup Guides
 

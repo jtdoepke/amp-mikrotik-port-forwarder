@@ -195,9 +195,9 @@ func TestParseRouterFlag(t *testing.T) {
 // TestLoadRoutersFromEnv tests loading routers from indexed environment variables.
 func TestLoadRoutersFromEnv(t *testing.T) {
 	tests := []struct {
-		name   string
-		envs   map[string]string
-		want   []RouterConfig
+		name string
+		envs map[string]string
+		want []RouterConfig
 	}{
 		{
 			name: "single router",

@@ -6,6 +6,10 @@ type Config struct {
 	TargetIP  string         `mapstructure:"target_ip"`
 	Protocols []string       `mapstructure:"protocols"`
 	Routers   []RouterConfig `mapstructure:"routers"`
+
+	// Filtering options
+	ExcludeInstances []string `mapstructure:"exclude_instances"` // Instance name/friendly name patterns to exclude
+	ExcludePorts     []string `mapstructure:"exclude_ports"`     // instance:port pairs to exclude
 }
 
 // AMPConfig contains AMP API connection settings.

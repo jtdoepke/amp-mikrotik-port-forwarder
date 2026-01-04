@@ -68,6 +68,10 @@ var (
 
 	// Router config flags (can be repeated)
 	routerFlags []string
+
+	// Filtering flags
+	excludeInstances []string
+	excludePorts     []string
 )
 
 func init() {
@@ -94,6 +98,19 @@ func init() {
 Keys: name, address, username, password, password-file, use-tls, tls-insecure, tls-ca-file, wan-interface, wan-hostname, lan-subnet, forward-to
 TLS: use-tls=true enables TLS (port 8729), tls-insecure defaults to true, set tls-insecure=false with tls-ca-file for verification
 Example: --router name=wan,address=192.168.1.1:8729,username=admin,password-file=/secrets/pw,use-tls=true,wan-interface=WAN,wan-hostname=example.com,lan-subnet=192.168.0.0/16`)
+
+	// Filtering options
+	syncCmd.Flags().StringSliceVar(&excludeInstances, "exclude-instance", nil,
+		`Instance patterns to exclude (can be repeated or comma-separated).
+Pattern types: glob (default) or regex (wrapped in /pattern/).
+Matches against both InstanceName and FriendlyName.
+Examples: --exclude-instance "Test*" --exclude-instance "/^ADS/"
+Env: AMP_SYNC_EXCLUDE_INSTANCES`)
+	syncCmd.Flags().StringSliceVar(&excludePorts, "exclude-port", nil,
+		`Instance:port pairs to exclude (can be repeated or comma-separated).
+Instance part supports glob/regex patterns. Uses last colon as separator.
+Examples: --exclude-port "GameServer1:22" --exclude-port "*:8080"
+Env: AMP_SYNC_EXCLUDE_PORTS`)
 }
 
 func runSync(cmd *cobra.Command, args []string) error {
@@ -119,6 +136,12 @@ func runSync(cmd *cobra.Command, args []string) error {
 	}
 	if len(protocols) > 0 {
 		_ = os.Setenv("AMP_SYNC_PROTOCOLS", strings.Join(protocols, ","))
+	}
+	if len(excludeInstances) > 0 {
+		_ = os.Setenv("AMP_SYNC_EXCLUDE_INSTANCES", strings.Join(excludeInstances, ","))
+	}
+	if len(excludePorts) > 0 {
+		_ = os.Setenv("AMP_SYNC_EXCLUDE_PORTS", strings.Join(excludePorts, ","))
 	}
 
 	// Set AMP config env vars so Load() will use them

@@ -11,6 +11,7 @@ import (
 
 	"github.com/jtdoepke/amp-mikrotik-port-forwarder/config"
 	"github.com/jtdoepke/amp-mikrotik-port-forwarder/internal/amp"
+	"github.com/jtdoepke/amp-mikrotik-port-forwarder/internal/filter"
 	"github.com/jtdoepke/amp-mikrotik-port-forwarder/internal/mikrotik"
 	mockamp "github.com/jtdoepke/amp-mikrotik-port-forwarder/mocks/amp"
 	mockmikrotik "github.com/jtdoepke/amp-mikrotik-port-forwarder/mocks/mikrotik"
@@ -123,7 +124,7 @@ func TestCollectPorts(t *testing.T) {
 
 	// StoppedServer should NOT have GetInstanceNetworkInfo called
 
-	ports, err := CollectPorts(ampClient, instances)
+	ports, err := CollectPorts(ampClient, instances, nil, nil)
 	require.NoError(t, err)
 
 	// Should include:
@@ -537,7 +538,7 @@ func TestReconcileUpdatesWhenWANIPChanges(t *testing.T) {
 			ID:      "*2",
 			DstPort: "25565",
 			Props: map[string]string{
-				mikrotik.PropDstAddress:  "1.2.3.4",   // Old WAN IP
+				mikrotik.PropDstAddress:  "1.2.3.4",  // Old WAN IP
 				mikrotik.PropToAddresses: "10.0.2.1", // Same forward-to
 			},
 		}, nil).Once()
@@ -569,4 +570,189 @@ func TestReconcileUpdatesWhenWANIPChanges(t *testing.T) {
 
 	err = r.Reconcile()
 	require.NoError(t, err)
+}
+
+func TestCollectPortsWithInstanceFilter(t *testing.T) {
+	ampClient := mockamp.NewMockClient(t)
+
+	instances := []amp.Instance{
+		{InstanceName: "GameServer1", FriendlyName: "Main Game", State: StateRunning},
+		{InstanceName: "TestServer", FriendlyName: "Test Environment", State: StateRunning},
+		{InstanceName: "DevServer", FriendlyName: "Development", State: StateRunning},
+	}
+
+	// Only GameServer1 should have GetInstanceNetworkInfo called (Test* and Dev* excluded)
+	ampClient.EXPECT().GetInstanceNetworkInfo("GameServer1").Return([]amp.NetworkPortInfo{
+		{PortNumber: 25565, Protocol: amp.ProtocolTCP, IsFirewallTarget: true, Verified: true},
+	}, nil)
+
+	// Create filter that excludes Test* and Dev* instances
+	filterCfg, err := filter.New([]string{"Test*", "Dev*"}, nil)
+	require.NoError(t, err)
+
+	ports, err := CollectPorts(ampClient, instances, filterCfg, nil)
+	require.NoError(t, err)
+
+	// Only ports from GameServer1 should be included
+	assert.Equal(t, []int{25565}, ports["tcp"])
+	assert.Empty(t, ports["udp"])
+}
+
+func TestCollectPortsWithInstanceFilterByFriendlyName(t *testing.T) {
+	ampClient := mockamp.NewMockClient(t)
+
+	instances := []amp.Instance{
+		{InstanceName: "Server1", FriendlyName: "Production Game", State: StateRunning},
+		{InstanceName: "Server2", FriendlyName: "Test Environment", State: StateRunning},
+	}
+
+	// Only Server1 should have GetInstanceNetworkInfo called (FriendlyName "Test*" excluded)
+	ampClient.EXPECT().GetInstanceNetworkInfo("Server1").Return([]amp.NetworkPortInfo{
+		{PortNumber: 25565, Protocol: amp.ProtocolTCP, IsFirewallTarget: true, Verified: true},
+	}, nil)
+
+	// Create filter that excludes instances with FriendlyName starting with "Test"
+	filterCfg, err := filter.New([]string{"Test*"}, nil)
+	require.NoError(t, err)
+
+	ports, err := CollectPorts(ampClient, instances, filterCfg, nil)
+	require.NoError(t, err)
+
+	assert.Equal(t, []int{25565}, ports["tcp"])
+}
+
+func TestCollectPortsWithInstanceFilterRegex(t *testing.T) {
+	ampClient := mockamp.NewMockClient(t)
+
+	instances := []amp.Instance{
+		{InstanceName: "GameServer1", FriendlyName: "Game 1", State: StateRunning},
+		{InstanceName: "ADS01", FriendlyName: "Control Panel", State: StateADS},
+		{InstanceName: "ADS02", FriendlyName: "Backup Control", State: StateADS},
+	}
+
+	// Only GameServer1 should have GetInstanceNetworkInfo called (ADS\d+ excluded by regex)
+	ampClient.EXPECT().GetInstanceNetworkInfo("GameServer1").Return([]amp.NetworkPortInfo{
+		{PortNumber: 25565, Protocol: amp.ProtocolTCP, IsFirewallTarget: true, Verified: true},
+	}, nil)
+
+	// Create filter with regex pattern to exclude ADS instances
+	filterCfg, err := filter.New([]string{"/^ADS[0-9]+$/"}, nil)
+	require.NoError(t, err)
+
+	ports, err := CollectPorts(ampClient, instances, filterCfg, nil)
+	require.NoError(t, err)
+
+	assert.Equal(t, []int{25565}, ports["tcp"])
+}
+
+func TestCollectPortsWithPortFilter(t *testing.T) {
+	ampClient := mockamp.NewMockClient(t)
+
+	instances := []amp.Instance{
+		{InstanceName: "GameServer1", FriendlyName: "Game 1", State: StateRunning},
+	}
+
+	ampClient.EXPECT().GetInstanceNetworkInfo("GameServer1").Return([]amp.NetworkPortInfo{
+		{PortNumber: 25565, Protocol: amp.ProtocolTCP, IsFirewallTarget: true, Verified: true, Description: "Game"},
+		{PortNumber: 22, Protocol: amp.ProtocolTCP, IsFirewallTarget: true, Verified: true, Description: "SSH"},
+		{PortNumber: 2222, Protocol: amp.ProtocolTCP, IsFirewallTarget: true, Verified: true, Description: "SFTP"},
+	}, nil)
+
+	// Create filter that excludes port 22 from GameServer1
+	filterCfg, err := filter.New(nil, []string{"GameServer1:22"})
+	require.NoError(t, err)
+
+	ports, err := CollectPorts(ampClient, instances, filterCfg, nil)
+	require.NoError(t, err)
+
+	// Port 22 should be excluded, 25565 and 2222 should remain
+	assert.Equal(t, []int{2222, 25565}, ports["tcp"])
+}
+
+func TestCollectPortsWithWildcardPortFilter(t *testing.T) {
+	ampClient := mockamp.NewMockClient(t)
+
+	instances := []amp.Instance{
+		{InstanceName: "GameServer1", FriendlyName: "Game 1", State: StateRunning},
+		{InstanceName: "GameServer2", FriendlyName: "Game 2", State: StateRunning},
+	}
+
+	ampClient.EXPECT().GetInstanceNetworkInfo("GameServer1").Return([]amp.NetworkPortInfo{
+		{PortNumber: 25565, Protocol: amp.ProtocolTCP, IsFirewallTarget: true, Verified: true},
+		{PortNumber: 22, Protocol: amp.ProtocolTCP, IsFirewallTarget: true, Verified: true},
+	}, nil)
+	ampClient.EXPECT().GetInstanceNetworkInfo("GameServer2").Return([]amp.NetworkPortInfo{
+		{PortNumber: 25566, Protocol: amp.ProtocolTCP, IsFirewallTarget: true, Verified: true},
+		{PortNumber: 22, Protocol: amp.ProtocolTCP, IsFirewallTarget: true, Verified: true},
+	}, nil)
+
+	// Create filter that excludes port 22 from ALL instances
+	filterCfg, err := filter.New(nil, []string{"*:22"})
+	require.NoError(t, err)
+
+	ports, err := CollectPorts(ampClient, instances, filterCfg, nil)
+	require.NoError(t, err)
+
+	// Port 22 should be excluded from both, only game ports remain
+	assert.Equal(t, []int{25565, 25566}, ports["tcp"])
+}
+
+func TestCollectPortsWithCombinedFilters(t *testing.T) {
+	ampClient := mockamp.NewMockClient(t)
+
+	instances := []amp.Instance{
+		{InstanceName: "GameServer1", FriendlyName: "Production", State: StateRunning},
+		{InstanceName: "TestServer", FriendlyName: "Testing", State: StateRunning},
+		{InstanceName: "DevServer", FriendlyName: "Development", State: StateRunning},
+	}
+
+	// Only GameServer1 should have GetInstanceNetworkInfo called
+	ampClient.EXPECT().GetInstanceNetworkInfo("GameServer1").Return([]amp.NetworkPortInfo{
+		{PortNumber: 25565, Protocol: amp.ProtocolTCP, IsFirewallTarget: true, Verified: true},
+		{PortNumber: 22, Protocol: amp.ProtocolTCP, IsFirewallTarget: true, Verified: true},
+		{PortNumber: 8080, Protocol: amp.ProtocolTCP, IsFirewallTarget: true, Verified: true},
+	}, nil)
+
+	// Create filter that:
+	// 1. Excludes Test* and Dev* instances
+	// 2. Excludes port 22 and 8080 from all remaining instances
+	filterCfg, err := filter.New(
+		[]string{"Test*", "Dev*"},
+		[]string{"*:22", "*:8080"},
+	)
+	require.NoError(t, err)
+
+	ports, err := CollectPorts(ampClient, instances, filterCfg, nil)
+	require.NoError(t, err)
+
+	// Only port 25565 from GameServer1 should remain
+	assert.Equal(t, []int{25565}, ports["tcp"])
+}
+
+func TestCollectPortsWithFilterByFriendlyNamePort(t *testing.T) {
+	ampClient := mockamp.NewMockClient(t)
+
+	instances := []amp.Instance{
+		{InstanceName: "Server1", FriendlyName: "My Game Server", State: StateRunning},
+		{InstanceName: "Server2", FriendlyName: "Another Server", State: StateRunning},
+	}
+
+	ampClient.EXPECT().GetInstanceNetworkInfo("Server1").Return([]amp.NetworkPortInfo{
+		{PortNumber: 25565, Protocol: amp.ProtocolTCP, IsFirewallTarget: true, Verified: true},
+		{PortNumber: 22, Protocol: amp.ProtocolTCP, IsFirewallTarget: true, Verified: true},
+	}, nil)
+	ampClient.EXPECT().GetInstanceNetworkInfo("Server2").Return([]amp.NetworkPortInfo{
+		{PortNumber: 25566, Protocol: amp.ProtocolTCP, IsFirewallTarget: true, Verified: true},
+		{PortNumber: 22, Protocol: amp.ProtocolTCP, IsFirewallTarget: true, Verified: true},
+	}, nil)
+
+	// Create filter that excludes port 22 from instances with FriendlyName matching "*Game*"
+	filterCfg, err := filter.New(nil, []string{"*Game*:22"})
+	require.NoError(t, err)
+
+	ports, err := CollectPorts(ampClient, instances, filterCfg, nil)
+	require.NoError(t, err)
+
+	// Port 22 excluded from "My Game Server" but included for "Another Server"
+	assert.Equal(t, []int{22, 25565, 25566}, ports["tcp"])
 }
