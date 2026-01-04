@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v0.2.0] - 2026-01-03
+
 ### Added
 
 - Instance and port filtering with `--exclude-instance` and `--exclude-port` flags
@@ -79,7 +81,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Comprehensive test coverage for reconciliation logic
 - Mock implementations for AMP and Mikrotik clients
 
-[Unreleased]: https://github.com/jtdoepke/amp-mikrotik-port-forwarder/compare/v0.1.4...HEAD
+[Unreleased]: https://github.com/jtdoepke/amp-mikrotik-port-forwarder/compare/v0.2.0...HEAD
+[v0.2.0]: https://github.com/jtdoepke/amp-mikrotik-port-forwarder/compare/v0.1.4...v0.2.0
 [v0.1.4]: https://github.com/jtdoepke/amp-mikrotik-port-forwarder/compare/v0.1.3...v0.1.4
 [v0.1.3]: https://github.com/jtdoepke/amp-mikrotik-port-forwarder/compare/v0.1.2...v0.1.3
 [v0.1.2]: https://github.com/jtdoepke/amp-mikrotik-port-forwarder/compare/v0.1.1...v0.1.2
