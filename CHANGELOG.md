@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v0.2.2] - 2026-05-10
+
 ### Security
 
 - Bump Go toolchain to 1.25.10 to pick up stdlib security fixes (GO-2026-4337, GO-2026-4340, GO-2026-4601, GO-2026-4602, GO-2026-4870, GO-2026-4918, GO-2026-4946, GO-2026-4947, GO-2026-4971).
@@ -96,7 +98,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Comprehensive test coverage for reconciliation logic
 - Mock implementations for AMP and Mikrotik clients
 
-[Unreleased]: https://github.com/jtdoepke/amp-mikrotik-port-forwarder/compare/v0.2.1...HEAD
+[Unreleased]: https://github.com/jtdoepke/amp-mikrotik-port-forwarder/compare/v0.2.2...HEAD
+[v0.2.2]: https://github.com/jtdoepke/amp-mikrotik-port-forwarder/compare/v0.2.1...v0.2.2
 [v0.2.1]: https://github.com/jtdoepke/amp-mikrotik-port-forwarder/compare/v0.2.0...v0.2.1
 [v0.2.0]: https://github.com/jtdoepke/amp-mikrotik-port-forwarder/compare/v0.1.4...v0.2.0
 [v0.1.4]: https://github.com/jtdoepke/amp-mikrotik-port-forwarder/compare/v0.1.3...v0.1.4
