@@ -90,11 +90,9 @@ func (c *apiClient) apiCall(endpoint string, args map[string]any) ([]byte, error
 		}
 	}
 
-	// Add session ID to request
 	if args == nil {
 		args = make(map[string]any)
 	}
-	args["SESSIONID"] = c.sessionID
 
 	body, err := json.Marshal(args)
 	if err != nil {
@@ -107,6 +105,7 @@ func (c *apiClient) apiCall(endpoint string, args map[string]any) ([]byte, error
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Accept", "application/json")
+	req.Header.Set("Authorization", "Bearer "+c.sessionID)
 
 	resp, err := c.httpClient.Do(req)
 	if err != nil {

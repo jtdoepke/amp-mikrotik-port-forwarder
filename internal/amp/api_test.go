@@ -105,10 +105,16 @@ func TestAPIClient_GetInstances(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/API/Core/Login":
+			if got := r.Header.Get("Authorization"); got != "" {
+				t.Errorf("login request should not send Authorization header, got %q", got)
+			}
 			if err := json.NewEncoder(w).Encode(loginResponse); err != nil {
 				t.Fatal(err)
 			}
 		case "/API/ADSModule/GetInstances":
+			if got, want := r.Header.Get("Authorization"), "Bearer test-session-123"; got != want {
+				t.Errorf("Authorization header = %q, want %q", got, want)
+			}
 			if err := json.NewEncoder(w).Encode(instancesResponse); err != nil {
 				t.Fatal(err)
 			}
@@ -161,6 +167,9 @@ func TestAPIClient_SessionReuse(t *testing.T) {
 				t.Fatal(err)
 			}
 		case "/API/ADSModule/GetInstances":
+			if got, want := r.Header.Get("Authorization"), "Bearer test-session-123"; got != want {
+				t.Errorf("Authorization header = %q, want %q", got, want)
+			}
 			if err := json.NewEncoder(w).Encode(instancesResponse); err != nil {
 				t.Fatal(err)
 			}
