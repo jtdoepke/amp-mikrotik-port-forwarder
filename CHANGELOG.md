@@ -13,7 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- Opt CI workflows into Node.js 24 via `FORCE_JAVASCRIPT_ACTIONS_TO_NODE24` to silence deprecation warnings from transitively-used JavaScript actions.
+- Bump `codecov/codecov-action` from v5 to v6 to pick up `actions/github-script` v8 (Node.js 24).
+- Opt CI workflows into Node.js 24 via `FORCE_JAVASCRIPT_ACTIONS_TO_NODE24` as a forward-compat guard against other transitively-used Node.js 20 actions.
 
 ## [v0.2.1] - 2026-05-10
 
