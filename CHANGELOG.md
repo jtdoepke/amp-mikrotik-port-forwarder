@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+
+- Bump Go toolchain to 1.25.10 to pick up stdlib security fixes (GO-2026-4337, GO-2026-4340, GO-2026-4601, GO-2026-4602, GO-2026-4870, GO-2026-4918, GO-2026-4946, GO-2026-4947, GO-2026-4971).
+
+### Changed
+
+- Opt CI workflows into Node.js 24 via `FORCE_JAVASCRIPT_ACTIONS_TO_NODE24` to silence deprecation warnings from transitively-used JavaScript actions.
+
 ## [v0.2.1] - 2026-05-10
 
 ### Fixed

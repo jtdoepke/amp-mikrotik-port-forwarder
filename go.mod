@@ -1,6 +1,6 @@
 module github.com/jtdoepke/amp-mikrotik-port-forwarder
 
-go 1.25.5
+go 1.25.10
 
 require (
 	github.com/go-routeros/routeros/v3 v3.0.1
